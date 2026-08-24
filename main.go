@@ -1,49 +1,43 @@
-
 package main
 
 import (
+	"bufio"
 	"fmt"
-	"io/ioutil"
 	"os"
-	"path/filepath"
-	"strings"
+	"regexp"
 )
 
 func main() {
-	dir := "."
-	if len(os.Args) > 1 {
-		dir = os.Args[1]
+	if len(os.Args) < 2 {
+		fmt.Println("Usage: test-gen <source-file>")
+		return
 	}
-	files := 0
-	lines := 0
-	var sizes []int64
-	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return nil
-		}
-		if strings.HasPrefix(info.Name(), ".") {
-			return nil
-		}
-		files++
-		lines += countLines(p)
-		sizes = append(sizes, info.Size())
-		return nil
-	})
-	fmt.Printf("files=%d lines=%d size=%d\n", files, lines, sum(sizes))
-}
-
-func countLines(p string) int {
-	b, err := ioutil.ReadFile(p)
+	f, err := os.Open(os.Args[1])
 	if err != nil {
-		return 0
+		fmt.Println("Error:", err)
+		return
 	}
-	return strings.Count(string(b), "\n") + 1
-}
-
-func sum(xs []int64) int64 {
-	var s int64
-	for _, x := range xs {
-		s += x
+	defer f.Close()
+	re := regexp.MustCompile("^func\\s+([A-Z][A-Za-z0-9_]*)")
+	scanner := bufio.NewScanner(f)
+	funcs := []string{}
+	for scanner.Scan() {
+		if m := re.FindStringSubmatch(scanner.Text()); m != nil {
+			funcs = append(funcs, m[1])
+		}
 	}
-	return s
+	fmt.Println("Test Generator")
+	fmt.Println("==============")
+	fmt.Printf("Exported functions found: %d\n\n", len(funcs))
+	for _, fn := range funcs {
+		fmt.Printf("func Test_%s(t *testing.T) {\n", fn)
+		fmt.Printf("    // TODO: test %s\n", fn)
+		fmt.Println("    t.Run(\"basic\", func(t *testing.T) {")
+		fmt.Println("        // arrange")
+		fmt.Println("        // act")
+		fmt.Println("        // assert")
+		fmt.Println("    })")
+		fmt.Println("}")
+		fmt.Println()
+	}
 }
